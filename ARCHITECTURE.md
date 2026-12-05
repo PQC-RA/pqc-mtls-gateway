@@ -54,7 +54,7 @@ ML-DSA-65 Root CA                          (ports 443 and 8443)
     ├── OCSP signing certificate
     └── Client certificates  (issued to service operators)
 
-ECDSA P-256 enroll-classical-ca            (optional; not served by default)
+ECDSA P-384 enroll-classical-ca            (optional; not served by default)
 └── enroll-classical leaf  (same SANs as the ML-DSA server cert)
 ```
 

@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
 # gen-enroll-classical-cert.sh
 # -----------------------------------------------------------------------------
-# Generate a CLASSICAL (ECDSA P-256) CA + enroll-server leaf for the public
+# Generate a CLASSICAL (ECDSA P-384) CA + enroll-server leaf for the public
 # :8443 enrollment bootstrap endpoint.
+#
+# P-384, not P-256: Chrome has announced that from 2027-03-15 it stops trusting
+# certificate chains that contain an ECDSA P-256 CA key (Chrome Root Program,
+# reported 2026-12; the announcement concerns publicly trusted chains). This CA
+# exists only so that a browser can load :8443, and P-384 keeps it independent
+# of whether that rule ever reaches locally imported anchors.
+# Deployments that generated the CA before this change have a P-256 CA. Re-run
+# THIS script to replace it (setup-pki.sh does not regenerate it on an existing
+# PKI); the CA key changes, so operators must re-import enroll-classical-ca.crt.
 #
 # NOT used by the default nginx.conf: :8443 is post-quantum-only and presents
 # the ML-DSA-65 server certificate. This leaf is for a deployment that chooses
@@ -19,9 +28,10 @@
 #   public, and a real-time quantum MITM needs a CRQC that does not exist. So
 #   classical SERVER authentication is acceptable on this one bootstrap channel.
 #
-# The KEY EXCHANGE on :8443 stays post-quantum (nginx keeps
-# `ssl_conf_command Groups X25519MLKEM768`). Only the server certificate's
-# signature algorithm is classical. :443 (data/admin plane) is untouched:
+# KEY EXCHANGE: the classical :8443 configuration at 87ad02a uses
+# `ssl_conf_command Groups X25519MLKEM768:X25519`, so a client that offers the
+# hybrid group gets it, and a client that offers only X25519 gets a classical
+# key exchange. The server certificate's signature algorithm is classical. :443 (data/admin plane) is untouched:
 # ML-DSA-65 server cert + mutual TLS.
 #
 # ECDSA needs no PQC build, any OpenSSL 1.1.1+/3.x works. We reuse the same
@@ -74,21 +84,21 @@ LEAF_CSR="$(mktemp)"
 EXT="$(mktemp)"
 trap 'rm -f "$LEAF_CSR" "$EXT"' EXIT
 
-echo "==> Enrollment classical CA + leaf (ECDSA P-256); leaf SAN IP: $SERVER_IP"
+echo "==> Enrollment classical CA + leaf (ECDSA P-384); leaf SAN IP: $SERVER_IP"
 
-# --- Root CA (ECDSA P-256, self-signed) --------------------------------------
-"$OPENSSL" ecparam -name prime256v1 -genkey -noout -out "$CA_KEY"
+# --- Root CA (ECDSA P-384, self-signed) --------------------------------------
+"$OPENSSL" ecparam -name secp384r1 -genkey -noout -out "$CA_KEY"
 chmod 600 "$CA_KEY"
-"$OPENSSL" req -x509 -new -key "$CA_KEY" -sha256 -days 3650 \
+"$OPENSSL" req -x509 -new -key "$CA_KEY" -sha384 -days 3650 \
     -subj "/C=BG/O=${PKI_ORG}/OU=Enroll-Bootstrap/CN=enroll-classical-ca" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" \
     -out "$CA_CRT"
 
-# --- Enroll-server leaf (ECDSA P-256), signed by the classical CA ------------
-"$OPENSSL" ecparam -name prime256v1 -genkey -noout -out "$LEAF_KEY"
+# --- Enroll-server leaf (ECDSA P-384), signed by the classical CA ------------
+"$OPENSSL" ecparam -name secp384r1 -genkey -noout -out "$LEAF_KEY"
 chmod 600 "$LEAF_KEY"
-"$OPENSSL" req -new -key "$LEAF_KEY" -sha256 \
+"$OPENSSL" req -new -key "$LEAF_KEY" -sha384 \
     -subj "/C=BG/O=${PKI_ORG}/OU=Enroll-Bootstrap/CN=pqc-gw.local" \
     -out "$LEAF_CSR"
 
@@ -107,7 +117,7 @@ IP.2  = $SERVER_IP
 EXTEOF
 
 "$OPENSSL" x509 -req -in "$LEAF_CSR" -CA "$CA_CRT" -CAkey "$CA_KEY" \
-    -CAcreateserial -days 825 -sha256 -extfile "$EXT" -out "$LEAF_CRT"
+    -CAcreateserial -days 825 -sha384 -extfile "$EXT" -out "$LEAF_CRT"
 
 echo "    Leaf : $LEAF_CRT"
 echo "    CA   : $CA_CRT  (import into the operator's browser trust store to reach :8443)"

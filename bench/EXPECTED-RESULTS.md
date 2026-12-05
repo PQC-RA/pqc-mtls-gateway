@@ -65,7 +65,7 @@ changed.
 | Server TLS leaf | **6,107** |
 | Client leaf `CN=gateway-admin, OU=Admin` | **6,134** |
 | OCSP signing | **5,882** |
-| `enroll-classical` leaf (ECDSA P-256) | 624-626 |
+| `enroll-classical` leaf (ECDSA P-384; 624-626 B with the P-256 script before 2026-12) | 656-658 |
 | `internal-tls` leaf (RSA-2048) | 1,002 |
 
 > The client row is **identity-dependent**. `CN=bench-client, O=ACME` on the same deployment is
