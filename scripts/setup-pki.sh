@@ -495,7 +495,7 @@ chmod 600 "$SSL_DIR/server-mldsa65.key"
 # generated so that a deployment that needs browser enrollment can switch
 # :8443 back to the classical server certificate (the :8443 TLS lines of
 # config/nginx/nginx.conf at commit 87ad02a) without re-running the PKI bootstrap, and so bench/ can report
-# its size. Classical ECDSA P-256 CA + leaf for :8443 SERVER auth only; see the
+# its size. Classical ECDSA P-384 CA + leaf for :8443 SERVER auth only; see the
 # script header. SANs mirror the ML-DSA server cert.
 echo "==> Enrollment classical server certificate (:8443)"
 # Intentionally NOT passing OPENSSL_BIN: ECDSA needs no PQC build, so the helper
