@@ -4,7 +4,7 @@
 
 **A production-shaped API gateway where the key exchange *and* both peers' authentication are post-quantum.**
 
-X25519MLKEM768 key agreement · ML-DSA-65 mutual authentication · native OpenSSL 3.6.5 · no OQS
+X25519MLKEM768 or SecP384r1MLKEM1024 key agreement · ML-DSA-65 mutual authentication · native OpenSSL 3.6.5 · no OQS
 
 [![bring-up](https://github.com/PQC-RA/pqc-mtls-gateway/actions/workflows/bring-up.yml/badge.svg)](https://github.com/PQC-RA/pqc-mtls-gateway/actions/workflows/bring-up.yml)
 [![checks](https://github.com/PQC-RA/pqc-mtls-gateway/actions/workflows/checks.yml/badge.svg)](https://github.com/PQC-RA/pqc-mtls-gateway/actions/workflows/checks.yml)
@@ -310,9 +310,9 @@ PQC_CA_CHAIN=./ca-chain.crt \
 Tokens are single-use, TTL-bounded and atomically consumed. The CSR subject CN must match
 `allowedCn` exactly; a mismatch returns 403 **without** consuming the token.
 
-**Enrollment clients.** Port 8443 is post-quantum-only: TLS 1.3, X25519MLKEM768 with no
-classical fallback, and the ML-DSA-65 server certificate. A client must offer the
-`X25519MLKEM768` group and the `mldsa65` signature scheme and trust `ca-chain.crt`, which in
+**Enrollment clients.** Port 8443 is post-quantum-only: TLS 1.3, X25519MLKEM768 or
+SecP384r1MLKEM1024 with no classical fallback, and the ML-DSA-65 server certificate. A client
+must offer one of those two groups and the `mldsa65` signature scheme and trust `ca-chain.crt`, which in
 practice means OpenSSL 3.5 or later (`issue-cert.sh` uses it, or a Docker fallback that carries
 it). Anything else fails in the TLS handshake, before any HTTP request, so the token is never
 sent and never consumed; the gateway names the reason (`no_tls13`, `no_pq_group`,
@@ -570,7 +570,7 @@ actionlint and an OpenSSL version-consistency gate.
 
 | | |
 |---|---|
-| **Key exchange** | X25519MLKEM768 (hybrid classical + ML-KEM-768, FIPS 203) |
+| **Key exchange** | X25519MLKEM768 or SecP384r1MLKEM1024 (RFC 10024 hybrids: X25519 + ML-KEM-768, or P-384 + ML-KEM-1024, FIPS 203) on `:443` and `:8443`; the client's preference decides, so no client pays a HelloRetryRequest. SecP384r1MLKEM1024 is the CNSA 2.0 key-exchange pairing, but authentication stays ML-DSA-65, so this is **not** a CNSA 2.0 profile. The internal `:8081` channel stays X25519MLKEM768 |
 | **Authentication** | ML-DSA-65 (FIPS 204) on **both** peers, throughout a three-tier PKI |
 | **Revocation** | CRL checked in the data plane; OCSP responder over the ML-DSA-65 chain |
 | **Admin authorisation** | client-certificate **SHA-256 fingerprint allowlist**, not subject fields and not OU |
