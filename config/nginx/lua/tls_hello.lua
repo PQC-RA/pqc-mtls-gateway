@@ -14,11 +14,11 @@
 -- server certificate; current browsers are exactly that.
 --
 -- It only observes. It never rejects (nginx/OpenSSL do that, from
--- `ssl_protocols TLSv1.3`, `ssl_conf_command Groups X25519MLKEM768` and the
+-- `ssl_protocols TLSv1.3`, `ssl_conf_command Groups SecP384r1MLKEM1024:X25519MLKEM768` and the
 -- ML-DSA-65 server certificate), and every step is pcall-guarded so a parsing
--- fault can never abort a handshake. Used by :443 and :8443; REQUIRED_GROUP
+-- fault can never abort a handshake. Used by :443 and :8443; ACCEPTED_GROUPS
 -- must match the Groups directive of both.
-local REQUIRED_GROUP = 0x11ec -- X25519MLKEM768
+local ACCEPTED_GROUPS = { [0x11ec] = true, [0x11ed] = true } -- X25519MLKEM768, SecP384r1MLKEM1024 (CNSA 2.0 KEX)
 local REQUIRED_SIGALG = 0x0905 -- mldsa65, the server certificate's algorithm
 local TLS13 = 0x0304
 
@@ -68,7 +68,7 @@ local function inspect()
     local versions = u16list(ch.get_client_hello_ext(43), 1) -- supported_versions
     local sigalgs = u16list(ch.get_client_hello_ext(13), 2)  -- signature_algorithms
     local has_group, has_13, has_sigalg = false, false, false
-    for _, g in ipairs(groups) do if g == REQUIRED_GROUP then has_group = true end end
+    for _, g in ipairs(groups) do if ACCEPTED_GROUPS[g] then has_group = true end end
     for _, v in ipairs(versions) do if v == TLS13 then has_13 = true end end
     for _, a in ipairs(sigalgs) do if a == REQUIRED_SIGALG then has_sigalg = true end end
     local reason
@@ -84,7 +84,7 @@ local function inspect()
             " offered_groups=", (#groups > 0 and names(groups, NAMES) or "none"),
             " offered_versions=", (#versions > 0 and names(versions, VERSIONS) or "none(legacy)"),
             " offered_sigalgs=", (#sigalgs > 0 and names(sigalgs, SIGALGS) or "none"),
-            " required=X25519MLKEM768+TLSv1.3+mldsa65",
+            " required=(X25519MLKEM768|SecP384r1MLKEM1024)+TLSv1.3+mldsa65",
             " sni=", ch.get_client_hello_server_name() or "")
     end
 end

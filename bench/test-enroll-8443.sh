@@ -127,6 +127,13 @@ out=$(cd "$W" && PQC_GATEWAY="https://$HOST:$ADMIN_PORT" PQC_ENROLL_URL="https:/
 expect "1c issue-cert.sh enrolls $CN1C" 0 "$rc"
 [ $rc = 0 ] || echo "$out" | tail -5 | sed 's/^/      /'
 
+CN1D=${CN_PREFIX}cnsa-${RUN_ID}; T1D=$(new_token "$CN1D"); csr "$CN1D"; payload "$CN1D" "$T1D"
+mark; read -r rc code <<<"$(enroll "$W/$CN1D.json" --curves SecP384r1MLKEM1024)"
+expect "1d host curl offering only SecP384r1MLKEM1024 (CNSA 2.0 KEX) enrolls $CN1D" "0 201" "$rc $code"
+expect "1d token consumed" used "$(token_state "$T1D")"
+L=$(newacc | grep '"uri":"/enroll"' | tail -1)
+echo "$L" | grep -q '"kex":"SecP384r1MLKEM1024".*"server_sig":"id-ml-dsa-65"' && ok "1d access log: kex SecP384r1MLKEM1024, server_sig id-ml-dsa-65" || bad "1d access log line: $L"
+
 echo; echo "== 2. classical-only clients are refused (token must stay unused) =="
 CN2=${CN_PREFIX}classic-${RUN_ID}; T2=$(new_token "$CN2"); csr "$CN2"; payload "$CN2" "$T2"
 mark; code=$(LD_LIBRARY_PATH=$CLASSIC_LIBDIR curl -sS -o /dev/null -w '%{http_code}' --max-time 15 --cacert "$CA" "${RES[@]}" \
@@ -137,6 +144,9 @@ echo "      client: $(cut -c1-150 "$W/err")"
 mark; read -r rc code <<<"$(enroll "$W/$CN2.json" --curves X25519:P-256)"
 expect "2b host curl restricted to X25519:P-256: handshake refused" "35 000" "$rc $code"
 expect "2b refusal reason logged" no_pq_group "$(reason)"
+mark; read -r rc code <<<"$(enroll "$W/$CN2.json" --curves SecP256r1MLKEM768:MLKEM1024)"
+expect "2d host curl offering only hybrid/pure groups the gateway does not accept: handshake refused" "35 000" "$rc $code"
+expect "2d refusal reason logged" no_pq_group "$(reason)"
 mark; r=$(echo | timeout 10 $OSSL s_client -connect "$HOST:$ENROLL_PORT" -servername "$SNI" -CAfile "$CA" \
   -groups X25519MLKEM768 -sigalgs 'ECDSA+SHA256:ECDSA+SHA384:RSA-PSS+SHA256:rsa_pss_rsae_sha256:ed25519' 2>&1)
 echo "$r" | grep -q 'Cipher is (NONE)\|alert handshake failure\|no shared' && ok "2c hybrid group but classical sigalgs only (browser-like): handshake refused" || bad "2c handshake was not refused"
