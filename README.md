@@ -20,16 +20,16 @@ X25519MLKEM768 or SecP384r1MLKEM1024 key agreement · ML-DSA-65 mutual authentic
 
 ML-KEM and ML-DSA are finalised and native in OpenSSL 3.5 onward, so the components exist. What is
 poorly characterised is a **complete** deployment: post-quantum key exchange **and** post-quantum
-authentication on **both** peers, with those certificates traversing a production edge.
+authentication on **both** peers, with those certificates traversing a production-style edge.
 
-This is one, measured. It terminates TLS 1.3 at an OpenResty edge linked against an unmodified,
+This is one, built and measured on our own reference stand. It terminates TLS 1.3 at an OpenResty edge linked against an unmodified,
 side-installed OpenSSL 3.6.5, with **no OQS provider and no patched library**. It enforces mTLS
 with CRL revocation, and hands a short-lived attested identity to backends that do not need to be
 post-quantum capable at all.
 
 > [!NOTE]
 > **The cryptography is not the expensive part. Size is.** CPU cost is about 2.9× a classical
-> baseline; the handshake carries 9.3× the bytes. Everything that actually broke in this deployment
+> baseline; the handshake carries 9.3× the bytes. Everything that actually broke on our reference stand
 > broke on size, or on a policy that was never enforced. See [What breaks](#what-breaks).
 
 ---
@@ -176,7 +176,7 @@ published base image and builds PQ OpenSSL from source.
 
 ## What breaks
 
-Three operational failure modes this deployment hit, all in the middleware rather than in the
+Three operational failure modes our reference stand hit, all in the middleware rather than in the
 cryptography, and **all three invisible to a configuration test and a health check**. They are the
 subject of the paper; the harness in `bench/` reproduces the evidence for each.
 
@@ -191,7 +191,7 @@ past the **8,192 B** default single-header buffer of nginx *and* of the nginx ba
 
 **Fix.** `large_client_header_buffers 4 32k` at *every* hop that parses the header, paired with a
 request-header timeout, since a larger buffer widens the slow-header DoS surface. The structural fix
-is to keep certificates out of headers entirely, which is what this deployment now does. The
+is to keep certificates out of headers entirely, which is what the gateway now does by default. The
 per-route `sendRawCert` option re-enables the old path for testing.
 
 This is not an nginx quirk. Apache's `LimitRequestFieldSize` defaults to 8190, and comparable limits
