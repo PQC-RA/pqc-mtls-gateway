@@ -2,7 +2,7 @@
 # The gateway now COMPILES NOTHING. Both heavy builds are published images:
 #
 #   pqc-mtls-openssl-base    PQ OpenSSL, compiled from a checksummed source
-#   pqc-mtls-openresty-base  OpenResty 1.31.8.1, linked against that OpenSSL
+#   pqc-mtls-openresty-base  OpenResty 1.31.9.1, linked against that OpenSSL
 #
 # "genuine build-once". Everything before this
 # only amortised the compile via a warm buildx cache.

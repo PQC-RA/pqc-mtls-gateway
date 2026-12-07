@@ -682,6 +682,16 @@ logs each adoption or refusal. Alert below 90 days left (schedule the renewal) a
 
 ---
 
+## Upgrading to 2026-12
+
+**OpenResty 1.31.9.1** (from 1.31.8.1; OpenSSL stays 3.6.5). Its nginx 1.31.9 core carries the
+ten upstream security fixes of nginx 1.31.9, among them CVE-2026-123007 and CVE-2026-123633
+(HTTP/2) and CVE-2026-118899 (a worker loop when reading a request body over TLS). The last one
+does not depend on HTTP/2, so turning HTTP/2 off was never a mitigation for it. If you turned
+HTTP/2 off as the interim mitigation for the first two, it can go back on. Rebuild with
+`scripts/build-all.sh`: it replaces a `pqc-mtls-openresty-base:local` of another version, and the
+gateway image refuses to build on a stale base.
+
 ## Upgrading to 2026-10
 
 **OpenResty 1.31.8.1 and OpenSSL 3.6.5** (from 1.27.1.2 and 3.6.2). nginx 1.31.7+ fixes
