@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# pqc-mtls-openresty-base, OpenResty 1.31.8.1 built once against the PQ OpenSSL base,
+# pqc-mtls-openresty-base, OpenResty 1.31.9.1 built once against the PQ OpenSSL base,
 # published to ghcr.io/pqc-ra/pqc-mtls-openresty-base.
 #
 # This is the same move already made for OpenSSL:
@@ -14,8 +14,8 @@
 # the gateway does. The configure flags below are lifted verbatim from
 # docker/gateway/Dockerfile so they cannot drift.
 ARG BASE_OPENSSL_IMAGE=pqc-mtls-openssl-base:local
-ARG OPENRESTY_VERSION=1.31.8.1
-ARG OPENRESTY_SHA256=b569c63b420f80a4ac8466f2deffe73ed93ab760026532e039c3658409a997f4
+ARG OPENRESTY_VERSION=1.31.9.1
+ARG OPENRESTY_SHA256=71d49935bdc186dafc1f4b0a8ba44dba1bf4abc8ca52d4621f2039ec8fdcc95f
 
 FROM ${BASE_OPENSSL_IMAGE} AS opensslbase
 
