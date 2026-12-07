@@ -53,7 +53,11 @@ CRT=$REPO/certs/$CN/$CN.crt; KEY=$REPO/certs/$CN/$CN.key
 SER=$($OSSL x509 -in "$CRT" -noout -serial | cut -d= -f2)
 say "  issued, serial $SER"
 req(){ timeout 20 curl -s -o /dev/null -w "%{http_code}" --cacert "$CA" --cert "$CRT" --key "$KEY" https://127.0.0.1/api/v1/status 2>/dev/null; }
-say "  control: request with route in place -> HTTP $(req)   (expect 200)"
+CODE=$(req)
+say "  control: request with route in place -> HTTP $CODE   (expect 200)"
+# Every refusal below is measured against this baseline. Without a 200 here a
+# later refusal proves nothing, so the run cannot pass.
+[ "$CODE" = "200" ] || { say "  ==> INCONCLUSIVE: the baseline request did not succeed"; FAILED=1; }
 
 say
 say "=============== out-of-route CN must be refused ==============="
@@ -61,7 +65,7 @@ say "=============== out-of-route CN must be refused ==============="
 sleep 1
 CODE=$(req)
 say "  route deleted; request -> HTTP $CODE   (paper §V-A: 403, policy plane fails closed)"
-[ "$CODE" = "403" ] && say "  ==> PASS" || say "  ==> *** UNEXPECTED (got $CODE) ***"
+if [ "$CODE" = "403" ]; then say "  ==> PASS"; else say "  ==> *** UNEXPECTED (got $CODE) ***"; FAILED=1; fi
 
 say
 say "=============== revoked certificate must fail path validation ==============="
@@ -70,21 +74,49 @@ say "=============== revoked certificate must fail path validation =============
   -H "Content-Type: application/json" \
   -d "{\"backend\":\"http://shadow-mock:80\",\"allowed_paths\":[\"/api/\"],\"rate_limit\":{\"rps\":1000,\"burst\":2000}}" >/dev/null 2>&1
 sleep 1
-say "  route restored; pre-revocation request -> HTTP $(req)   (expect 200)"
-"${ADM[@]}" -X POST "https://127.0.0.1/admin/certs/$SER/revoke" \
-  -H "Content-Type: application/json" -d '{"reason":"cessationOfOperation"}' >/tmp/revoke.log 2>&1
-say "  revoke -> $(head -c 160 /tmp/revoke.log)"
-# The custodian published the CRL inside the revoke call (ADR-024); give the
-# data-plane poller and the reload watcher time to pick it up.
+CODE=$(req)
+say "  route restored; pre-revocation request -> HTTP $CODE   (expect 200)"
+[ "$CODE" = "200" ] || { say "  ==> INCONCLUSIVE: a refusal after revocation would not be attributable to it"; FAILED=1; }
+# The management API takes the serial in the body: POST /admin/certs/revoke.
+# It answers 200 once a published CRL carries the serial, or 202 while the
+# custodian keeps retrying (ADR-024). Anything else means nothing was revoked,
+# and the checks below would then be testing a certificate that is still valid.
+SER_UC=$(printf '%s' "$SER" | tr 'a-f' 'A-F')
+REV_CODE=$("${ADM[@]}" -o /tmp/revoke.log -w "%{http_code}" -X POST "https://127.0.0.1/admin/certs/revoke" \
+  -H "Content-Type: application/json" \
+  -d "{\"serial\":\"$SER_UC\",\"reason\":\"cessationOfOperation\"}" 2>>/tmp/revoke.log)
+say "  revoke -> HTTP ${REV_CODE:-000}: $(head -c 160 /tmp/revoke.log)"
+case "${REV_CODE:-000}" in
+  200|202) ;;
+  *) say "  ==> *** REVOKE FAILED (HTTP ${REV_CODE:-000}), the revocation control was not exercised ***"; FAILED=1 ;;
+esac
+# Wait until the published CRL carries the serial, rather than for a fixed time;
+# the data-plane poller and the reload watcher pick it up from there.
+say "  waiting for the published CRL to carry serial $SER_UC ..."
+in_crl=0
+for i in $(seq 1 30); do
+  if $OSSL crl -in $CA_PUBLIC_DIR/hybrid-combined-crl.pem -noout -text 2>/dev/null | grep -qE "Serial Number: *0*$SER_UC\$"; then
+    in_crl=1; say "    serial is in the CRL after ~$((i*2)) s"; break
+  fi
+  sleep 2
+done
+[ "$in_crl" = "1" ] || { say "  ==> *** serial never appeared in the published CRL within 60 s ***"; FAILED=1; }
+# give the gateway's reload watcher time to load that CRL
 sleep 12
 say "  -- offline path validation against the live CRL (the paper's error 23):"
 $OSSL verify -crl_check -CAfile "$CA" -CRLfile $CA_PUBLIC_DIR/hybrid-combined-crl.pem "$CRT" 2>&1 | sed 's/^/     /' | tee -a "$OUT"
 V=$($OSSL verify -crl_check -CAfile "$CA" -CRLfile $CA_PUBLIC_DIR/hybrid-combined-crl.pem "$CRT" 2>&1)
-echo "$V" | grep -q "error 23" && say "  ==> PASS: X509 error 23 (certificate revoked)" || say "  ==> *** no error 23 ***"
+if echo "$V" | grep -q "error 23"; then say "  ==> PASS: X509 error 23 (certificate revoked)"; else say "  ==> *** no error 23 ***"; FAILED=1; fi
 say "  -- live request with the revoked certificate:"
 CODE=$(req)
 say "     HTTP $CODE   (expect a refusal, not 200)"
-[ "$CODE" = "200" ] && say "  ==> *** REVOKED CERT STILL ACCEPTED ***" || say "  ==> PASS (refused)"
+# As in the bypass control below, only a refusal counts: 429 or 5xx means the
+# revocation check was never reached.
+case "${CODE:-000}" in
+  000|400) say "  ==> PASS (refused)" ;;
+  200)     say "  ==> *** REVOKED CERT STILL ACCEPTED ***"; FAILED=1 ;;
+  *)       say "  ==> INCONCLUSIVE: unexpected HTTP $CODE, neither a refusal nor an acceptance"; FAILED=1 ;;
+esac
 
 say
 say "=============== classical-keyed cert signed by the PQC intermediate ==============="
@@ -103,7 +135,7 @@ for alg in rsa ec; do
   $OSSL req -new -key $W/$alg.key -out $W/$alg.csr -subj "/C=BG/O=PQC-GW/OU=M2M-Client/CN=$BCN" 2>/dev/null
   $OSSL x509 -req -in $W/$alg.csr -CA "$INT_CRT" -CAkey "$INT_KEY" -CAcreateserial \
     -out $W/$alg.crt -days 1 2>/dev/null
-  if [ ! -s $W/$alg.crt ]; then say "  $alg: MINT FAILED"; continue; fi
+  if [ ! -s $W/$alg.crt ]; then say "  $alg: MINT FAILED, control not exercised"; FAILED=1; continue; fi
 
   KEYALG=$($OSSL x509 -in $W/$alg.crt -noout -text 2>/dev/null | grep -A1 "Subject Public Key Info" | tail -1 | sed 's/^ *//')
   SIGALG=$($OSSL x509 -in $W/$alg.crt -noout -text 2>/dev/null | grep -m1 "Signature Algorithm" | sed 's/^ *//')
