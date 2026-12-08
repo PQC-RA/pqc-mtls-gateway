@@ -164,7 +164,7 @@ has_pq_curl() {
 if [[ "${_PQC_IN_DOCKER:-0}" != "1" ]] && ! has_pq_openssl; then
 
     if ! command -v docker &>/dev/null; then
-        echo "ERROR: PQ OpenSSL 3.6 (with ML-DSA-65) not found and Docker is not installed."
+        echo "ERROR: PQ OpenSSL 3.5+ (with ML-DSA-65) not found and Docker is not installed."
         echo ""
         echo "Option A, install Docker Desktop: https://docs.docker.com/get-docker/"
         echo "Option B, install PQ OpenSSL natively (Linux only):"

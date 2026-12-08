@@ -14,7 +14,7 @@
 -- server certificate; current browsers are exactly that.
 --
 -- It only observes. It never rejects (nginx/OpenSSL do that, from
--- `ssl_protocols TLSv1.3`, `ssl_conf_command Groups SecP384r1MLKEM1024:X25519MLKEM768` and the
+-- `ssl_protocols TLSv1.3`, `ssl_conf_command Groups SecP384r1MLKEM1024/X25519MLKEM768` and the
 -- ML-DSA-65 server certificate), and every step is pcall-guarded so a parsing
 -- fault can never abort a handshake. Used by :443 and :8443; ACCEPTED_GROUPS
 -- must match the Groups directive of both.

@@ -170,7 +170,7 @@ ENV LD_LIBRARY_PATH=/opt/openssl/lib64
 # ca-certificates deliberately for TLS trust.
 #
 # Left alone, a bare `openssl` therefore resolved to that 3.0.13 CLI, which
-# then dynamically bound OUR 3.6.2 libraries, because the 00- ldconfig drop-in
+# then dynamically bound OUR OpenSSL libraries, because the 00- ldconfig drop-in
 # sorts first. It reported `OpenSSL 3.0.13 (Library: OpenSSL 3.6.2)` and really
 # did perform ML-DSA operations. It worked, by coincidence, and the version
 # string it printed was actively misleading to anyone debugging.

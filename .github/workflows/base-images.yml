@@ -27,7 +27,7 @@
 #   compile pathologically slow (and occasionally miscompile).
 #
 # THE DIGEST IS THE IDENTITY
-#   Human-readable tags (:openssl-3.6.2, :sha-<sha>, :src-<hash>) are
+#   Human-readable tags (:openssl-3.5.10, :sha-<sha>, :src-<hash>) are
 #   convenience POINTERS only. The identity that descendant images/deployments
 #   pin is the manifest-list DIGEST recorded in base.lock. The cosign signature
 #   and the cosign SBOM attestation are both bound to that digest, not any tag.
