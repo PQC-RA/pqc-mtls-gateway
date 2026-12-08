@@ -4,12 +4,12 @@
 
 **A production-shaped API gateway where the key exchange *and* both peers' authentication are post-quantum.**
 
-X25519MLKEM768 or SecP384r1MLKEM1024 key agreement · ML-DSA-65 mutual authentication · native OpenSSL 3.6.5 · no OQS
+X25519MLKEM768 or SecP384r1MLKEM1024 key agreement · ML-DSA-65 mutual authentication · native OpenSSL 3.5.10 LTS · no OQS
 
 [![bring-up](https://github.com/PQC-RA/pqc-mtls-gateway/actions/workflows/bring-up.yml/badge.svg)](https://github.com/PQC-RA/pqc-mtls-gateway/actions/workflows/bring-up.yml)
 [![checks](https://github.com/PQC-RA/pqc-mtls-gateway/actions/workflows/checks.yml/badge.svg)](https://github.com/PQC-RA/pqc-mtls-gateway/actions/workflows/checks.yml)
 [![licence](https://img.shields.io/badge/licence-AGPL--3.0--only-A6391A)](LICENSE)
-[![OpenSSL](https://img.shields.io/badge/OpenSSL-3.6.5-37414E)](https://openssl-library.org/)
+[![OpenSSL](https://img.shields.io/badge/OpenSSL-3.5.10-37414E)](https://openssl-library.org/)
 [![FIPS 203/204](https://img.shields.io/badge/FIPS-203%20%C2%B7%20204-37414E)](https://csrc.nist.gov/pubs/fips/204/final)
 
 *Artifact for the IEEE CSCN 2026 paper. Every figure below is reproducible from this repository.*
@@ -23,7 +23,7 @@ poorly characterised is a **complete** deployment: post-quantum key exchange **a
 authentication on **both** peers, with those certificates traversing a production edge.
 
 This is one, measured. It terminates TLS 1.3 at an OpenResty edge linked against an unmodified,
-side-installed OpenSSL 3.6.5, with **no OQS provider and no patched library**. It enforces mTLS
+side-installed OpenSSL 3.5.10 (LTS), with **no OQS provider and no patched library**. It enforces mTLS
 with CRL revocation, and hands a short-lived attested identity to backends that do not need to be
 post-quantum capable at all.
 
@@ -71,7 +71,7 @@ same system. Durations and round-trip counts survive a change of instrument.
 ```mermaid
 flowchart LR
   C["mTLS client<br/>ML-DSA-65 certificate"]
-  GW["PQC Gateway<br/>OpenResty 1.31 · OpenSSL 3.6.5<br/>TLS termination · Lua policy"]
+  GW["PQC Gateway<br/>OpenResty 1.31 · OpenSSL 3.5.10<br/>TLS termination · Lua policy"]
   BE["Backend service<br/>need not be PQ-capable"]
 
   subgraph CP["control plane"]
@@ -543,7 +543,7 @@ cd bench
 ./wirebytes.sh                     # handshake byte budget
 
 # Latency, all four arms. Needs a PQC-capable curl, which the deploy provides;
-# confirm with `curl -V` (expect OpenSSL/3.6).
+# confirm with `curl -V` (expect OpenSSL/3.5 or later).
 ./measure-latency.sh gw-pqc-sni https://pqc-gw.local/api/v1/status \
     "$EXPORT" X25519MLKEM768 220 pqc-gw.local:443:127.0.0.1
 ./measure-latency.sh herm-pqc       https://127.0.0.1:4433/ hermetic/pqc       X25519MLKEM768
@@ -570,7 +570,7 @@ actionlint and an OpenSSL version-consistency gate.
 
 | | |
 |---|---|
-| **Key exchange** | X25519MLKEM768 or SecP384r1MLKEM1024 (RFC 10024 hybrids: X25519 + ML-KEM-768, or P-384 + ML-KEM-1024, FIPS 203) on `:443` and `:8443`; the client's preference decides, so no client pays a HelloRetryRequest. SecP384r1MLKEM1024 is the CNSA 2.0 key-exchange pairing, but authentication stays ML-DSA-65, so this is **not** a CNSA 2.0 profile. The internal `:8081` channel stays X25519MLKEM768 |
+| **Key exchange** | X25519MLKEM768 or SecP384r1MLKEM1024 (RFC 10024 hybrids: X25519 + ML-KEM-768, or P-384 + ML-KEM-1024, FIPS 203) on `:443` and `:8443`; the server prefers SecP384r1MLKEM1024 whenever the client lists it (`Groups SecP384r1MLKEM1024/X25519MLKEM768`, two tuples), which costs one HelloRetryRequest if the client key-shared only X25519MLKEM768; a client that does not list it (the OpenSSL default client list) gets X25519MLKEM768 with no HelloRetryRequest. SecP384r1MLKEM1024 is the CNSA 2.0 key-exchange pairing, but authentication stays ML-DSA-65, so this is **not** a CNSA 2.0 profile. The internal `:8081` channel stays X25519MLKEM768 |
 | **Authentication** | ML-DSA-65 (FIPS 204) on **both** peers, throughout a three-tier PKI |
 | **Revocation** | CRL checked in the data plane; OCSP responder over the ML-DSA-65 chain |
 | **Admin authorisation** | client-certificate **SHA-256 fingerprint allowlist**, not subject fields and not OU |
@@ -681,6 +681,19 @@ logs each adoption or refusal. Alert below 90 days left (schedule the renewal) a
   mount today, a PKCS#11 or other provider URI once an HSM is used.
 
 ---
+
+## Upgrading to 2026-12 (b)
+
+**OpenSSL 3.5.10 LTS** (from 3.6.5). On openssl-library.org (read 2026-12-08) the supported
+series are 4.1, 4.0 and the 3.5 LTS (end of life 2030-04-08); 3.6 is not listed, and the page says
+versions not listed are out of support.
+Nothing in this repository needs a 3.6-only feature. This is a downgrade of the minor series, so
+rebuild both base images (`scripts/build-all.sh`) and redeploy; a running gateway keeps 3.6.5
+until then. **Key-exchange group preference:** `:443` and `:8443` now use
+`Groups SecP384r1MLKEM1024/X25519MLKEM768` (two tuples) instead of one, so the server picks
+SecP384r1MLKEM1024 whenever the client lists it, at the cost of one HelloRetryRequest for a client
+that key-shared only X25519MLKEM768. Clients that do not list it are unchanged. The `:8081`
+internal listener stays X25519MLKEM768.
 
 ## Upgrading to 2026-12
 

@@ -134,6 +134,22 @@ expect "1d token consumed" used "$(token_state "$T1D")"
 L=$(newacc | grep '"uri":"/enroll"' | tail -1)
 echo "$L" | grep -q '"kex":"SecP384r1MLKEM1024".*"server_sig":"id-ml-dsa-65"' && ok "1d access log: kex SecP384r1MLKEM1024, server_sig id-ml-dsa-65" || bad "1d access log line: $L"
 
+# 1e. Server group preference (Groups SecP384r1MLKEM1024/X25519MLKEM768, two tuples): a client that
+# lists both groups but key-shares only X25519MLKEM768 (the first group of -groups gets the key
+# share) is steered to SecP384r1MLKEM1024 by one HelloRetryRequest, so it sends ClientHello twice.
+# A client offering only X25519MLKEM768 stays on it with no HelloRetryRequest. Handshake only, no
+# HTTP request, so no token is used and the access log is untouched.
+r=$(echo | timeout 10 $OSSL s_client -connect "$HOST:$ENROLL_PORT" -servername "$SNI" -CAfile "$CA" -msg \
+  -groups X25519MLKEM768:SecP384r1MLKEM1024 2>&1)
+expect "1e both groups offered, key share for X25519MLKEM768 only: server selects" SecP384r1MLKEM1024 \
+  "$(echo "$r" | sed -n 's/^Negotiated TLS1.3 group: //p' | head -1)"
+expect "1e ... via one HelloRetryRequest (ClientHello sent twice)" 2 "$(echo "$r" | grep -c '^>>> TLS 1.3.*ClientHello')"
+r=$(echo | timeout 10 $OSSL s_client -connect "$HOST:$ENROLL_PORT" -servername "$SNI" -CAfile "$CA" -msg \
+  -groups X25519MLKEM768 2>&1)
+expect "1e only X25519MLKEM768 offered: server selects" X25519MLKEM768 \
+  "$(echo "$r" | sed -n 's/^Negotiated TLS1.3 group: //p' | head -1)"
+expect "1e ... with no HelloRetryRequest (ClientHello sent once)" 1 "$(echo "$r" | grep -c '^>>> TLS 1.3.*ClientHello')"
+
 echo; echo "== 2. classical-only clients are refused (token must stay unused) =="
 CN2=${CN_PREFIX}classic-${RUN_ID}; T2=$(new_token "$CN2"); csr "$CN2"; payload "$CN2" "$T2"
 mark; code=$(LD_LIBRARY_PATH=$CLASSIC_LIBDIR curl -sS -o /dev/null -w '%{http_code}' --max-time 15 --cacert "$CA" "${RES[@]}" \
