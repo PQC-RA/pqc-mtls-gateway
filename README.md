@@ -684,8 +684,9 @@ logs each adoption or refusal. Alert below 90 days left (schedule the renewal) a
 
 ## Upgrading to 2026-12 (b)
 
-**OpenSSL 3.5.10 LTS** (from 3.6.5). OpenSSL 3.6 is out of support as of 2026-12-08; the supported
-series are 4.1, 4.0 and the 3.5 LTS (end of life 2030-04-08, openssl-library.org/policies/releasestrat).
+**OpenSSL 3.5.10 LTS** (from 3.6.5). On openssl-library.org (read 2026-12-08) the supported
+series are 4.1, 4.0 and the 3.5 LTS (end of life 2030-04-08); 3.6 is not listed, and the page says
+versions not listed are out of support.
 Nothing in this repository needs a 3.6-only feature. This is a downgrade of the minor series, so
 rebuild both base images (`scripts/build-all.sh`) and redeploy; a running gateway keeps 3.6.5
 until then. **Key-exchange group preference:** `:443` and `:8443` now use
