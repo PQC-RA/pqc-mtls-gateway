@@ -1,10 +1,10 @@
 {
   "image": "ghcr.io/pqc-ra/pqc-mtls-openssl-base",
-  "digest": "sha256:0d6aa7e4b17bf629714cae17ab4864d1e86309d14514aab3067c48301198658d",
-  "openssl_version": "3.6.5",
+  "digest": "sha256:8a81562b3dc11c0a7738d70bbbbe28699010f39466371863ea785c0c8c4e3ca0",
+  "openssl_version": "3.5.10",
   "openresty_image": "ghcr.io/pqc-ra/pqc-mtls-openresty-base",
-  "openresty_digest": "sha256:95c68941db91df04a6e776bc1df2e3d60860e3fc15adb23b02fd920b111eff30",
+  "openresty_digest": "sha256:0e6b54c607b535aa2c408b49c69eaf77df7c3a0112f118f6bebfa677b6e4b538",
   "openresty_version": "1.31.9.1",
-  "builtFrom_sha": "93f0c70dd8c24d4376ad87a4a8332b44ad7ea97d",
-  "created": "2026-12-07T17:20:37Z"
+  "builtFrom_sha": "5c1df4487074e6b1e04a55b2e856d9361129cd39",
+  "created": "2026-12-08T10:03:58Z"
 }
