@@ -29,6 +29,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          # The base-pins step below asks whether the change under test touches
+          # docker/base/versions.env, which needs the parent commit.
+          fetch-depth: 2
 
       # All three linters are fetched as pinned release binaries. shellcheck used
       # to come from apt, which meant `apt-get update` refreshing every Ubuntu
@@ -105,6 +109,33 @@ jobs:
 
       - name: OpenSSL version consistency
         run: ./scripts/check-version-consistency.sh
+
+      # base.lock, docker/base/versions.env and the digest in scripts/issue-cert.sh
+      # must name the same base images. A base.lock left behind a version bump
+      # breaks nothing: the build compiles from source instead of pulling. That
+      # is why it needs a check: nothing else turns red.
+      #
+      # A change that moves versions.env normally cannot satisfy it, because
+      # base-images.yml publishes the images for the new versions when that
+      # change reaches main. So a change that touches versions.env gets the
+      # version comparison as a notice; every other change is held to it.
+      - name: Base image pins agree (base.lock, versions.env, issue-cert.sh)
+        run: |
+          set -euo pipefail
+          # On a pull request HEAD is the merge commit, so HEAD^1 is the target
+          # branch; on a push to main it is the first parent of the new tip.
+          git rev-parse --verify -q HEAD^1 >/dev/null \
+            || { echo "::error::no parent commit in this checkout (fetch-depth must be 2)"; exit 1; }
+          if git diff --name-only HEAD^1 HEAD | grep -qx 'docker/base/versions.env'; then
+            echo "::notice::this change moves docker/base/versions.env: base.lock may name the previous versions until base-images.yml has published the new ones"
+            export BASE_PINS_ALLOW_VERSION_LAG=1
+          fi
+          ./scripts/check-base-pins.sh
+
+      # The check itself: each disagreement is refused and named, and the
+      # exception above excuses a version lag and nothing else.
+      - name: Base image pin check refuses what it must
+        run: ./bench/checks/base-pins-unit.sh
 
       # ADR-024: no container but the custodian mounts CA key or state, no CA
       # tree, mask or /signals mount, no test-only fault hook, and the CA path
