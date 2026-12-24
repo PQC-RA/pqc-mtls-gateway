@@ -144,12 +144,13 @@ sudo ./scripts/deploy.sh
 Then confirm the handshake is genuinely post-quantum on both sides:
 
 ```bash
-echo | OPENSSL_CONF=/etc/ssl/openssl.cnf /opt/openssl/bin/openssl s_client \
-  -connect 127.0.0.1:443 -CAfile /etc/pki/pqc-ca/ca-chain.crt \
+# sudo, because only root can read the admin key
+echo | sudo OPENSSL_CONF=/etc/ssl/openssl.cnf /opt/openssl/bin/openssl s_client \
+  -connect 127.0.0.1:443 -CAfile /var/lib/pqc-ca-public/ca-chain.crt \
   -cert ./admin-cert/gateway-admin.crt -key ./admin-cert/gateway-admin.key -tls1_3 2>&1 \
   | grep -E 'Negotiated|Peer signature'
-# Negotiated TLS1.3 group: X25519MLKEM768
 # Peer signature type: mldsa65
+# Negotiated TLS1.3 group: X25519MLKEM768
 ```
 
 <details>
@@ -258,23 +259,26 @@ leaves the machine.**
 <summary><b>Admin-direct</b>: you hold admin credentials, and the enrollment token is created for you</summary>
 
 ```bash
-PQC_GATEWAY=https://127.0.0.1 \
-PQC_CA_CHAIN=/etc/pki/pqc-ca/ca-chain.crt \
+sudo PQC_GATEWAY=https://127.0.0.1 \
+PQC_CA_CHAIN=/var/lib/pqc-ca-public/ca-chain.crt \
 PQC_ADMIN_CERT=./admin-cert/gateway-admin.crt \
 PQC_ADMIN_KEY=./admin-cert/gateway-admin.key \
 ./scripts/issue-cert.sh <cn> <backend-url>
 ```
 
-Passing a backend URL also creates the routing policy in the same step.
+Passing a backend URL also creates the routing policy in the same step. With `sudo`, only root can
+read the new key in `certs/<cn>/`, so run the test commands the script prints as root too.
 
-**From a remote machine**, copy the credentials `deploy.sh` prints, plus the CA chain:
+**From a remote machine**, copy the admin credentials, the CA chain and the script:
 
 ```bash
 scp root@<server>:<repo>/admin-cert/gateway-admin.{crt,key} .
-scp root@<server>:/etc/pki/pqc-ca/ca-chain.crt .
+scp root@<server>:/var/lib/pqc-ca-public/ca-chain.crt .
+scp root@<server>:<repo>/scripts/issue-cert.sh .
 chmod 600 gateway-admin.key
 
 PQC_GATEWAY=https://<server-ip> PQC_CA_CHAIN=./ca-chain.crt \
+PQC_ADMIN_CERT=./gateway-admin.crt PQC_ADMIN_KEY=./gateway-admin.key \
   ./issue-cert.sh <cn> <backend-url>
 ```
 
@@ -492,8 +496,9 @@ comparable with a figure from another.
 
 ```bash
 # 1. Issue the identity the live-gateway arms use, from the repository root.
+#    Run all of this as root: only root can read the admin key.
 if [ ! -f certs/bench-client/bench-client.crt ]; then
-  PQC_GATEWAY=https://127.0.0.1 PQC_CA_CHAIN=/etc/pki/pqc-ca/ca-chain.crt \
+  PQC_GATEWAY=https://127.0.0.1 PQC_CA_CHAIN=/var/lib/pqc-ca-public/ca-chain.crt \
   PQC_ADMIN_CERT=./admin-cert/gateway-admin.crt \
   PQC_ADMIN_KEY=./admin-cert/gateway-admin.key \
   ./scripts/issue-cert.sh bench-client http://pqc-shadow-mock:80
@@ -502,7 +507,7 @@ fi
 export EXPORT=$PWD/bench-identity && mkdir -p "$EXPORT"
 cp certs/bench-client/bench-client.crt "$EXPORT/client.crt"
 cp certs/bench-client/bench-client.key "$EXPORT/client.key"
-cp /etc/pki/pqc-ca/ca-chain.crt        "$EXPORT/ca-chain.crt"
+cp /var/lib/pqc-ca-public/ca-chain.crt "$EXPORT/ca-chain.crt"
 
 # 2. Run the whole harness.
 cd bench && ./run-all.sh
