@@ -41,3 +41,13 @@ repos:
         language: system
         pass_filenames: false
         files: (Dockerfile|versions\.env|\.js$|\.sh$)
+
+      # Not on versions.env: the commit that moves it cannot agree with
+      # base.lock yet (see scripts/check-base-pins.sh); checks.yml handles that
+      # case. A commit that touches base.lock or the digest in issue-cert.sh can.
+      - id: base-image-pins
+        name: base image pins agree (base.lock, versions.env, issue-cert.sh)
+        entry: scripts/check-base-pins.sh
+        language: system
+        pass_filenames: false
+        files: (^base\.lock$|^scripts/issue-cert\.sh$)

@@ -157,7 +157,9 @@ echo | sudo OPENSSL_CONF=/etc/ssl/openssl.cnf /opt/openssl/bin/openssl s_client 
 <summary><b>What <code>deploy.sh</code> actually does</b></summary>
 
 1. **Fetches the base images**, PQ OpenSSL and OpenResty at the versions in `docker/base/versions.env`, by the digests in
-   `base.lock`. Falls back to compiling from source (~30 min) only if the pull is unavailable.
+   `base.lock`. Compiles an image from source instead if its pull is unavailable, or if
+   `base.lock` names another version of it than `versions.env`; the build output shows it. CI
+   checks that the two files agree (`scripts/check-base-pins.sh`).
 2. **Installs PQ OpenSSL** to `/opt/openssl-<ver>`, aliased `/opt/openssl`, the path everything else
    resolves.
 3. **Bootstraps the PKI**: ML-DSA-65 root → intermediate → server cert, OCSP cert, CRLs. The

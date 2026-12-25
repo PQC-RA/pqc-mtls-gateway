@@ -1,10 +1,11 @@
 {
   "_comment": "Pinned PQ-OpenSSL and PQ-OpenResty base images. base-images.yml builds them, publishes them to GHCR by digest, and records the digests here and on an orphan deploy-locks branch that nothing watches, so writing it cannot re-trigger the pipeline that produced it. scripts/fetch-base-image.sh and scripts/build-all.sh prefer this in-tree copy, fall back to the branch, then to building from source. The digests below are what the published images resolve to; the OpenSSL version and its source checksum are what fix the measured behaviour.",
   "image": "ghcr.io/pqc-ra/pqc-mtls-openssl-base",
-  "digest": "sha256:321c0a2aa38893f3ea0c4652c1428de7873b84279bc166191d021b94967079ed",
-  "openssl_version": "3.6.5",
+  "digest": "sha256:8a81562b3dc11c0a7738d70bbbbe28699010f39466371863ea785c0c8c4e3ca0",
+  "openssl_version": "3.5.10",
   "openresty_image": "ghcr.io/pqc-ra/pqc-mtls-openresty-base",
-  "openresty_digest": "sha256:8f15aa4ccf6b7dfa93a4b30959317d4f97971b4702eb3fe426bdf549e4ca3b92",
-  "openresty_version": "1.31.8.1",
-  "created": "2026-10-28T08:49:09Z"
+  "openresty_digest": "sha256:0e6b54c607b535aa2c408b49c69eaf77df7c3a0112f118f6bebfa677b6e4b538",
+  "openresty_version": "1.31.9.1",
+  "builtFrom_sha": "5c1df4487074e6b1e04a55b2e856d9361129cd39",
+  "created": "2026-12-08T10:03:58Z"
 }

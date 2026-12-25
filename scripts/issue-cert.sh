@@ -183,7 +183,12 @@ if [[ "${_PQC_IN_DOCKER:-0}" != "1" ]] && ! has_pq_openssl; then
     # under Rosetta 2. The image is multi-arch, so Apple Silicon now runs native.
     #
     # The image is a public package; no registry login is required to pull it.
-    PQC_BASE_IMAGE="${PQC_BASE_IMAGE:-ghcr.io/pqc-ra/pqc-mtls-openssl-base@sha256:700d3dba69e22fb604b9254b0ac4d2093e828d466507fb5255a8589480775173}"
+    #
+    # The digest is base.lock's "digest" (the OpenSSL base). A copy, because
+    # this script also runs on client machines that have no checkout beside
+    # it; scripts/check-base-pins.sh fails CI when the two differ, so refresh
+    # this line together with base.lock.
+    PQC_BASE_IMAGE="${PQC_BASE_IMAGE:-ghcr.io/pqc-ra/pqc-mtls-openssl-base@sha256:8a81562b3dc11c0a7738d70bbbbe28699010f39466371863ea785c0c8c4e3ca0}"
     echo "[docker] No PQ OpenSSL found, re-running inside $PQC_BASE_IMAGE (native arch)..."
     echo "[docker] If you have PQ OpenSSL installed (e.g. homebrew openssl@3.5+), set PQC_OPENSSL=<path>."
 
