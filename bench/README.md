@@ -42,12 +42,13 @@ Two steps: place the client identity, then run the driver.
 ```bash
 # 1. The live-gateway arms need an issued client identity. $EXPORT points at it
 #    and defaults to /root/measure-export; issue-cert.sh writes to ./certs/<cn>/
-#    under the repo, so place it first:
+#    under the repo. Issue it first (step 1 of "Reproducing the paper's figures"
+#    in ../README.md), then run this as root: only root can read the key.
 export EXPORT=$PWD/bench-identity
 mkdir -p "$EXPORT"
 cp certs/bench-client/bench-client.crt "$EXPORT/client.crt"
 cp certs/bench-client/bench-client.key "$EXPORT/client.key"
-cp /etc/pki/pqc-ca/ca-chain.crt        "$EXPORT/ca-chain.crt"
+cp /var/lib/pqc-ca-public/ca-chain.crt "$EXPORT/ca-chain.crt"
 
 # 2. Run everything that needs only this host. The harness reads and writes
 #    beside its own scripts, so it runs in place; set WORKDIR to send its
